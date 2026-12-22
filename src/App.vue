@@ -8,6 +8,7 @@ import {
 } from 'lucide-vue-next'
 import { hasPermission } from './shared/utils/permission'
 import GlobalDialog from './shared/components/GlobalDialog.vue'
+import AsistenChat from './shared/components/AsistenChat.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -84,6 +85,7 @@ const saveProfile = async () => {
 
 <template>
   <GlobalDialog />
+  <AsistenChat v-if="!isLoginPage" />
   <div class="h-screen w-full bg-slate-50 flex font-sans selection:bg-blue-200 overflow-hidden print:h-auto print:overflow-visible print:block">
     
     <!-- Sidebar -->
