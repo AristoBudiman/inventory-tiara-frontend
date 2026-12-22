@@ -19,8 +19,26 @@ const endDate = ref(`${year}-${month}-${day}`)
 
 const listBahan = ref([])
 const listOpname = ref([])
-const form = ref({ bahan_id: '', stok_fisik: 0, keterangan: '' })
+const form = ref({ bahan_id: '', stok_fisik: 0, keterangan: '', nilai_konversi: 1, satuan_tampil: '' })
 const bahanTerpilih = ref(null)
+
+const getBahanDisplay = (b) => {
+  if (b && b.satuan_terpilih && b.konversi && b.konversi.length > 0) {
+    const k = b.konversi.find(x => x.nama_satuan === b.satuan_terpilih);
+    if (k) {
+      return {
+        stok: b.stok / k.nilai_konversi,
+        satuan: b.satuan_terpilih,
+        nilai_konversi: k.nilai_konversi
+      };
+    }
+  }
+  return {
+    stok: b ? b.stok : 0,
+    satuan: b ? b.satuan : '',
+    nilai_konversi: 1
+  };
+}
 
 const searchQuery = ref('')
 const isDropdownOpen = ref(false)
@@ -79,23 +97,36 @@ const fetchData = async () => {
 
 const onBahanChange = () => {
   bahanTerpilih.value = listBahan.value.find(b => b.ID === form.value.bahan_id)
-  form.value.stok_fisik = 0 
+  if (bahanTerpilih.value) {
+    const display = getBahanDisplay(bahanTerpilih.value)
+    form.value.stok_fisik = display.stok
+    form.value.nilai_konversi = display.nilai_konversi
+    form.value.satuan_tampil = display.satuan
+    bahanTerpilih.value.stok_display = display.stok
+    bahanTerpilih.value.satuan_display = display.satuan
+  }
 }
 
 const simpanOpname = async () => {
   if(!form.value.bahan_id) return window.$dialog.alert('Pilih bahan!')
   if(!await window.$dialog.confirm(`Catat penyesuaian fisik gudang? Stok di sistem akan ditimpa dengan angka ini.`)) return
 
+  const payload = {
+    bahan_id: form.value.bahan_id,
+    stok_fisik: parseFloat(form.value.stok_fisik) * form.value.nilai_konversi,
+    keterangan: form.value.keterangan
+  }
+
   const token = localStorage.getItem('inventory_token')
   const res = await fetch(`${import.meta.env.VITE_API_URL}/api/opname`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-    body: JSON.stringify(form.value)
+    body: JSON.stringify(payload)
   })
 
   if(res.ok) {
     window.$dialog.alert("Opname berhasil! Stok bahan telah disesuaikan.")
-    form.value = { bahan_id: '', stok_fisik: 0, keterangan: '' }
+    form.value = { bahan_id: '', stok_fisik: 0, keterangan: '', nilai_konversi: 1, satuan_tampil: '' }
     bahanTerpilih.value = null
     searchQuery.value = ''
     showModalOpname.value = false
@@ -169,13 +200,13 @@ onMounted(fetchData)
                     {{ o.bahan.nama_bahan }}
                     <span class="block text-[10px] font-bold text-gray-400 italic mt-0.5">{{ o.keterangan || 'Tidak ada catatan' }}</span>
                   </td>
-                  <td class="p-4 text-center font-bold text-gray-500 whitespace-nowrap">{{ o.stok_sistem }} <span class="text-[9px] uppercase">{{ o.bahan.satuan }}</span></td>
+                  <td class="p-4 text-center font-bold text-gray-500 whitespace-nowrap">{{ getBahanDisplay(o.bahan).nilai_konversi !== 1 ? (o.stok_sistem / getBahanDisplay(o.bahan).nilai_konversi) : o.stok_sistem }} <span class="text-[9px] uppercase">{{ getBahanDisplay(o.bahan).satuan }}</span></td>
                   <td class="p-4 text-center whitespace-nowrap">
-                    <span class="font-black text-purple-700 bg-purple-50 px-2 py-1 rounded-md border border-purple-100">{{ o.stok_fisik }} <span class="text-[9px] uppercase text-purple-500">{{ o.bahan.satuan }}</span></span>
+                    <span class="font-black text-purple-700 bg-purple-50 px-2 py-1 rounded-md border border-purple-100">{{ getBahanDisplay(o.bahan).nilai_konversi !== 1 ? (o.stok_fisik / getBahanDisplay(o.bahan).nilai_konversi) : o.stok_fisik }} <span class="text-[9px] uppercase text-purple-500">{{ getBahanDisplay(o.bahan).satuan }}</span></span>
                   </td>
                   <td class="p-4 text-center border-l border-gray-100 whitespace-nowrap">
                     <span class="font-black text-sm px-2 py-1 rounded-md" :class="o.selisih < 0 ? 'bg-red-50 text-red-600' : (o.selisih > 0 ? 'bg-green-50 text-green-600' : 'text-gray-400')">
-                      {{ o.selisih > 0 ? '+' : '' }}{{ o.selisih }}
+                      {{ o.selisih > 0 ? '+' : '' }}{{ getBahanDisplay(o.bahan).nilai_konversi !== 1 ? (o.selisih / getBahanDisplay(o.bahan).nilai_konversi) : o.selisih }}
                     </span>
                   </td>
                 </tr>
@@ -237,7 +268,7 @@ onMounted(fetchData)
             
             <div v-if="bahanTerpilih" class="bg-purple-100/50 p-4 rounded-xl border border-purple-200 text-center animate-fade-in">
                <p class="text-xs font-bold text-purple-600 uppercase tracking-wider mb-1">Stok Komputer Saat Ini</p>
-               <p class="text-3xl font-black text-purple-900 leading-none">{{ bahanTerpilih.stok }} <span class="text-sm font-bold text-purple-600 uppercase">{{ bahanTerpilih.satuan }}</span></p>
+               <p class="text-3xl font-black text-purple-900 leading-none">{{ bahanTerpilih.stok_display % 1 === 0 ? bahanTerpilih.stok_display : bahanTerpilih.stok_display.toFixed(2) }} <span class="text-sm font-bold text-purple-600 uppercase">{{ bahanTerpilih.satuan_display }}</span></p>
             </div>
 
             <div class="pt-2">

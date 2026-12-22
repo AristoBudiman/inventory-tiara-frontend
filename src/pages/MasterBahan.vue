@@ -1,12 +1,49 @@
 <script setup>
 import { ref, onMounted, computed, watch, onUnmounted } from 'vue'
 import draggable from 'vuedraggable'
-import { Package, ShoppingCart, Plus, GripVertical, AlertTriangle, Pencil, Sparkles, Scale, Ruler, Printer } from 'lucide-vue-next'
+import { Package, ShoppingCart, Plus, GripVertical, AlertTriangle, Pencil, Sparkles, Scale, Ruler, Printer, Star } from 'lucide-vue-next'
 
 const listBahan = ref([])
 const isEdit = ref(false)
+const getInitialModeTampilan = () => {
+  try {
+    const saved = localStorage.getItem('inventory_mode_tampilan_bahan')
+    return saved === 'terpilih' || saved === 'terkecil' ? saved : 'terpilih'
+  } catch {
+    return 'terpilih'
+  }
+}
+const modeTampilan = ref(getInitialModeTampilan())
+watch(modeTampilan, (val) => {
+  try {
+    localStorage.setItem('inventory_mode_tampilan_bahan', val)
+  } catch {}
+})
 
-const formBahan = ref({ ID: null, nama_bahan: '', satuan: 'gr', batas_minimum: 0, harga_saat_ini: 0 })
+const formBahan = ref({ ID: null, nama_bahan: '', satuan: 'gr', batas_minimum: 0, harga_saat_ini: 0, satuan_terpilih: '' })
+
+const getBahanDisplay = (b, forceTerpilih = false) => {
+  const useTerpilih = forceTerpilih || modeTampilan.value === 'terpilih';
+  if (useTerpilih && b.satuan_terpilih && b.konversi && b.konversi.length > 0) {
+    const k = b.konversi.find(x => x.nama_satuan === b.satuan_terpilih);
+    if (k) {
+      return {
+        stok: b.stok / k.nilai_konversi,
+        satuan: b.satuan_terpilih,
+        harga: b.harga_saat_ini * k.nilai_konversi,
+        is_konversi: true,
+        nilai_konversi: k.nilai_konversi
+      };
+    }
+  }
+  return {
+    stok: b.stok,
+    satuan: b.satuan,
+    harga: b.harga_saat_ini,
+    is_konversi: false,
+    nilai_konversi: 1
+  };
+}
 
 // STATE UNTUK POP-UP MODAL
 const showModalBahan = ref(false) 
@@ -43,7 +80,7 @@ const simpanBahan = async () => {
   // Tutup modal dan reset setelah berhasil
   showModalBahan.value = false
   isEdit.value = false
-  formBahan.value = { ID: null, nama_bahan: '', satuan: 'gr', batas_minimum: 0, harga_saat_ini: 0 }
+  formBahan.value = { ID: null, nama_bahan: '', satuan: 'gr', batas_minimum: 0, harga_saat_ini: 0, satuan_terpilih: '' }
   fetchBahan()
 }
 
@@ -54,14 +91,14 @@ const printListBahan = () => {
 // BUKA POP-UP TAMBAH BAHAN BARU
 const tambahBahanBaru = () => {
   isEdit.value = false
-  formBahan.value = { ID: null, nama_bahan: '', satuan: 'gr', batas_minimum: 0, harga_saat_ini: 0 }
+  formBahan.value = { ID: null, nama_bahan: '', satuan: 'gr', batas_minimum: 0, harga_saat_ini: 0, satuan_terpilih: '' }
   showModalBahan.value = true
 }
 
 // BUKA POP-UP EDIT BAHAN
 const editBahan = (b) => { 
   isEdit.value = true
-  formBahan.value = { ID: b.ID, nama_bahan: b.nama_bahan, satuan: b.satuan, batas_minimum: b.batas_minimum, harga_saat_ini: b.harga_saat_ini }
+  formBahan.value = { ID: b.ID, nama_bahan: b.nama_bahan, satuan: b.satuan, batas_minimum: b.batas_minimum, harga_saat_ini: b.harga_saat_ini, satuan_terpilih: b.satuan_terpilih || '' }
   showModalBahan.value = true
 }
 
@@ -92,7 +129,8 @@ const filteredBahan = computed(() => {
 
 const pilihBahan = (b) => {
   tempBeli.value.bahan_id = b.ID
-  tempSatuanPilihan.value = { nama: b.satuan, nilai: 1, is_dasar: true }
+  const display = getBahanDisplay(b, true) // Force true for nota pembelian
+  tempSatuanPilihan.value = { nama: display.satuan, nilai: display.nilai_konversi, is_dasar: !display.is_konversi }
   searchBahan.value = b.nama_bahan
   isDropdownOpen.value = false
 }
@@ -118,7 +156,8 @@ const bukaModalBeli = (b = null) => {
   searchBahan.value = ''
   if (b && b.ID) {
     tempBeli.value.bahan_id = b.ID 
-    tempSatuanPilihan.value = { nama: b.satuan, nilai: 1, is_dasar: true }
+    const display = getBahanDisplay(b, true) // Force true for nota
+    tempSatuanPilihan.value = { nama: display.satuan, nilai: display.nilai_konversi, is_dasar: !display.is_konversi }
     searchBahan.value = b.nama_bahan
   } 
   showModalBeli.value = true 
@@ -211,6 +250,25 @@ const bukaModalSatuan = (b) => {
   showModalSatuan.value = true
 }
 
+const setSatuanTerpilih = async (b, satuanName) => {
+  const token = localStorage.getItem('inventory_token')
+  const res = await fetch(`${import.meta.env.VITE_API_URL}/api/bahan/${b.ID}/satuan-terpilih`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    body: JSON.stringify({ satuan_terpilih: satuanName })
+  })
+  if (res.ok) {
+    b.satuan_terpilih = satuanName
+  } else {
+    let errMsg = "Gagal set satuan terpilih"
+    try {
+      const data = await res.json()
+      if (data?.error) errMsg = data.error
+    } catch {}
+    window.$dialog.alert(errMsg)
+  }
+}
+
 const tambahSatuan = async () => {
   if (!formSatuan.value.nama_satuan || !formSatuan.value.nilai_konversi) return window.$dialog.alert("Harap lengkapi data satuan!")
   const payload = {
@@ -248,14 +306,16 @@ const hapusSatuan = async (id) => {
 }
 
 const bukaModalOpname = (b) => {
+  const display = getBahanDisplay(b, true) // force true for opname
   formOpname.value = {
     ID: b.ID,
     nama_bahan: b.nama_bahan,
-    stok_sistem: b.stok,
-    stok_fisik: b.stok, 
-    satuan: b.satuan,
+    stok_sistem: display.stok,
+    stok_fisik: display.stok, 
+    satuan: display.satuan,
     keterangan: '',
-    _original: b 
+    _original: b,
+    nilai_konversi: display.nilai_konversi
   }
   showModalOpname.value = true
 }
@@ -269,7 +329,7 @@ const simpanOpnameCepat = async () => {
   
   const payloadOpname = { 
     bahan_id: formOpname.value.ID, 
-    stok_fisik: parseFloat(formOpname.value.stok_fisik), 
+    stok_fisik: parseFloat(formOpname.value.stok_fisik) * formOpname.value.nilai_konversi, 
     keterangan: formOpname.value.keterangan || 'Opname Cepat dari Master Bahan' 
   }
   
@@ -315,8 +375,15 @@ onMounted(fetchBahan)
         <p class="text-sm text-gray-500 font-medium mt-1">Kelola data mentah, stok gudang, dan HPP otomatis.</p>
       </div>
       <div class="flex flex-wrap gap-2 print:hidden">
-        <button @click="printListBahan" class="bg-gray-600 hover:bg-gray-700 text-white px-5 py-2.5 rounded-xl font-bold shadow-md transition-colors flex items-center gap-2 whitespace-nowrap">
-          <Printer :size="20" /> Print
+        <button @click="modeTampilan = modeTampilan === 'terpilih' ? 'terkecil' : 'terpilih'" 
+                :class="modeTampilan === 'terpilih' ? 'bg-yellow-500 hover:bg-yellow-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-600'"
+                class="px-5 py-2.5 rounded-xl font-bold shadow-md transition-colors flex items-center gap-2 whitespace-nowrap"
+                :title="modeTampilan === 'terpilih' ? 'Sedang menampilkan satuan favorit (Klik untuk satuan dasar)' : 'Sedang menampilkan satuan dasar (Klik untuk satuan favorit)'">
+          <Star :size="20" :class="modeTampilan === 'terpilih' ? 'fill-current' : ''" /> 
+          {{ modeTampilan === 'terpilih' ? 'Satuan Favorit' : 'Satuan Dasar' }}
+        </button>
+        <button @click="printListBahan" title="Print" aria-label="Print" class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-2.5 rounded-xl font-bold shadow-md transition-colors flex items-center gap-2 whitespace-nowrap">
+          <Printer :size="20" />
         </button>
         <button @click="bukaModalBeli()" class="bg-green-600 hover:bg-green-700 text-white px-5 py-2.5 rounded-xl font-bold shadow-md transition-colors flex items-center gap-2 whitespace-nowrap">
           <ShoppingCart :size="20" /> Catat Struk Belanja
@@ -357,15 +424,15 @@ onMounted(fetchBahan)
 
               <td class="p-4 text-center whitespace-nowrap">
                 <div class="inline-flex items-baseline justify-center px-3 py-1 rounded-lg border-2 shadow-sm" :class="element.stok <= element.batas_minimum ? 'bg-red-50 border-red-400 text-red-700 animate-pulse' : 'bg-white border-blue-200 text-blue-800'">
-                  <span class="font-black text-xl mr-1">{{ element.stok }}</span> 
-                  <span class="text-xs font-bold uppercase">{{ element.satuan }}</span>
+                  <span class="font-black text-xl mr-1">{{ getBahanDisplay(element).stok % 1 === 0 ? getBahanDisplay(element).stok : getBahanDisplay(element).stok.toFixed(2) }}</span> 
+                  <span class="text-xs font-bold uppercase">{{ getBahanDisplay(element).satuan }}</span>
                 </div>
                 <p v-if="element.stok <= element.batas_minimum" class="text-[10px] text-red-600 font-black mt-1 uppercase tracking-widest flex items-center justify-center gap-1"><AlertTriangle :size="12" /> Stok Kritis</p>
               </td>
 
               <td class="p-4 text-right whitespace-nowrap">
-                <span class="font-bold text-gray-800 text-base">Rp {{ formatRp(element.harga_saat_ini) }}</span>
-                <span class="text-[10px] text-gray-500 font-medium ml-1">/ {{ element.satuan }}</span>
+                <span class="font-bold text-gray-800 text-base">Rp {{ formatRp(getBahanDisplay(element).harga) }}</span>
+                <span class="text-[10px] text-gray-500 font-medium ml-1">/ {{ getBahanDisplay(element).satuan }}</span>
               </td>
 
               <td class="p-4 text-right whitespace-nowrap">
@@ -671,7 +738,12 @@ onMounted(fetchBahan)
         <div class="bg-indigo-50 p-4 rounded-lg mb-6 border border-indigo-100 flex items-center justify-between">
           <div>
             <p class="text-[10px] text-gray-500 font-bold uppercase">Satuan Dasar</p>
-            <p class="font-black text-indigo-900 text-lg">1 {{ bahanAktif?.satuan }}</p>
+            <p class="font-black text-indigo-900 text-lg flex items-center gap-2">
+              1 {{ bahanAktif?.satuan }}
+              <button @click="setSatuanTerpilih(bahanAktif, '')" :class="!bahanAktif?.satuan_terpilih ? 'text-yellow-500 scale-125' : 'text-gray-300 hover:text-yellow-500'" title="Jadikan satuan favorit" class="transition-all">
+                <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              </button>
+            </p>
           </div>
           <Scale :size="32" class="text-indigo-400" />
         </div>
@@ -679,7 +751,12 @@ onMounted(fetchBahan)
         <div class="space-y-3 mb-6 max-h-48 overflow-y-auto custom-scrollbar pr-2">
           <div v-for="s in bahanAktif?.konversi" :key="s.id" class="flex items-center justify-between bg-gray-50 border border-gray-200 p-3 rounded-lg">
             <div class="flex items-center gap-3">
-              <span class="font-bold text-gray-800">1 {{ s.nama_satuan }}</span>
+              <span class="font-bold text-gray-800 flex items-center gap-2">
+                1 {{ s.nama_satuan }}
+                <button @click="setSatuanTerpilih(bahanAktif, s.nama_satuan)" :class="bahanAktif?.satuan_terpilih === s.nama_satuan ? 'text-yellow-500 scale-125' : 'text-gray-300 hover:text-yellow-500'" title="Jadikan satuan favorit" class="transition-all">
+                  <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                </button>
+              </span>
               <span class="text-xs text-gray-400 font-black">=</span>
               <span class="font-bold text-indigo-600">{{ s.nilai_konversi }} {{ bahanAktif?.satuan }}</span>
             </div>
