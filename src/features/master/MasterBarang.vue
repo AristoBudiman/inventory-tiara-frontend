@@ -342,7 +342,7 @@ onMounted(fetchMasterData)
                   <th class="p-4 w-16 text-center text-[10px] font-black text-gray-600 uppercase tracking-wider whitespace-nowrap">Urutan</th>
                   <th class="p-4 text-[10px] font-black text-gray-600 uppercase tracking-wider whitespace-nowrap">Nama Barang</th>
                   <th class="p-4 text-right text-[10px] font-black text-gray-600 uppercase tracking-wider whitespace-nowrap">Harga Jual</th>
-                  <th class="p-4 text-[10px] font-black text-gray-600 uppercase tracking-wider pl-8 min-w-[300px]">Struktur Resep, Komposit & Kemasan</th>
+                  <th class="p-4 text-[10px] font-black text-gray-600 uppercase tracking-wider pl-8 min-w-75">Struktur Resep, Komposit & Kemasan</th>
                   <th class="p-4 text-center text-[10px] font-black text-gray-600 uppercase tracking-wider w-40 whitespace-nowrap">Aksi</th>
               </tr>
           </thead>
