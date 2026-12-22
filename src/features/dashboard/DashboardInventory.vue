@@ -15,7 +15,7 @@ const bahanKritis = ref([])
 const recentPembelian = ref([])
 const isFetching = ref(false)
 
-import { getWIBDateString } from '../utils/date'
+import { getWIBDateString } from '../../shared/utils/date'
 
 const todayStr = getWIBDateString()
 const monthStr = todayStr.substring(0, 7)

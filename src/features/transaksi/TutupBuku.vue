@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { Moon, Settings, TrendingDown, Scale, Package, Truck } from 'lucide-vue-next'
 
-import { getWIBDateString } from '../utils/date'
+import { getWIBDateString } from '../../shared/utils/date'
 
 const filterTanggal = ref(getWIBDateString())
 

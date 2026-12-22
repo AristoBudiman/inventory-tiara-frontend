@@ -6,8 +6,8 @@ import {
   ArrowRightLeft, ChefHat, Moon, Scissors, Scale, 
   Receipt, Trash2, LogOut, UserCog, ClipboardCheck, SplitSquareHorizontal, ScrollText
 } from 'lucide-vue-next'
-import { hasPermission } from './utils/permission'
-import GlobalDialog from './components/GlobalDialog.vue'
+import { hasPermission } from './shared/utils/permission'
+import GlobalDialog from './shared/components/GlobalDialog.vue'
 
 const route = useRoute()
 const router = useRouter()

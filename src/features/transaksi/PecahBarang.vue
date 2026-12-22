@@ -6,7 +6,7 @@ const isLoading = ref(false)
 const riwayat = ref([])
 const listBahan = ref([])
 
-import { getWIBDateString } from '../utils/date'
+import { getWIBDateString } from '../../shared/utils/date'
 
 const today = new Date()
 const localTodayStr = getWIBDateString(today)

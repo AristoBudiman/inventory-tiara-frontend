@@ -1,8 +1,8 @@
 <script setup>
 import { ref, onMounted, watch } from 'vue'
 import { ChefHat, Flame, ShoppingCart, Croissant, Trash2 } from 'lucide-vue-next'
-import { hasPermission } from '../utils/permission'
-import { getWIBDateString } from '../utils/date'
+import { hasPermission } from '../../shared/utils/permission'
+import { getWIBDateString } from '../../shared/utils/date'
 
 const filterTanggal = ref(getWIBDateString())
 const listResep = ref([])
